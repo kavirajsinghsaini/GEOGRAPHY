@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F0F0F" />
+  <title>GeoTube Study</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23FF0000'/><polygon points='25,18 25,46 47,32' fill='white'/></svg>" />
+  <style>
+    :root {
+      --bg: #0F0F0F;
+      --surface: #212121;
+      --surface-hover: #2E2E2E;
+      --text: #F1F1F1;
+      --muted: #AAAAAA;
+      --red: #FF0000;
+      --border: #303030;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Roboto", system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+    /* Header */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; height: 56px;
+      background: rgba(15, 15, 15, 0.96); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; z-index: 100; border-bottom: 1px solid #1f1f1f;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 700; font-size: 18px; letter-spacing: -0.5px; }
+    .brand-icon { width: 30px; height: 21px; background: var(--red); border-radius: 6px; display: grid; place-items: center; }
+    .brand-icon svg { width: 14px; height: 14px; fill: #fff; margin-left: 1px; }
+    .search-wrap { flex: 1; max-width: 520px; margin: 0 20px; display: flex; }
+    .search-wrap input {
+      width: 100%; background: #121212; border: 1px solid var(--border);
+      color: var(--text); padding: 8px 16px; border-radius: 20px 0 0 20px; outline: none; font-size: 14px;
+    }
+    .search-wrap input:focus { border-color: #3EA6FF; }
+    .search-btn {
+      background: var(--surface); border: 1px solid var(--border); border-left: none;
+      color: var(--text); padding: 0 18px; border-radius: 0 20px 20px 0; cursor: pointer;
+    }
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 14px; border-radius: 18px; cursor: pointer; font-size: 13px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-red:hover { background: #cc0000; }
+
+    /* Sidebar */
+    aside.sidebar {
+      position: fixed; top: 56px; left: 0; bottom: 0; width: 72px;
+      background: var(--bg); display: flex; flex-direction: column; align-items: center;
+      padding-top: 12px; gap: 6px; z-index: 90;
+    }
+    .side-item {
+      width: 64px; padding: 12px 0; border-radius: 10px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      font-size: 10px; color: var(--muted); transition: background 0.15s;
+    }
+    .side-item:hover, .side-item.active { background: var(--surface); color: var(--text); }
+
+    /* Main Layout */
+    main { margin-top: 56px; margin-left: 72px; padding: 12px 24px 40px; }
+
+    /* Chips */
+    .chips {
+      display: flex; gap: 10px; overflow-x: auto; padding: 6px 0 16px;
+      scrollbar-width: none; position: sticky; top: 56px; background: var(--bg); z-index: 80;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      background: var(--surface); color: var(--text); border: none; padding: 7px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+    }
+    .chip:hover { background: var(--surface-hover); }
+    .chip.active { background: #F1F1F1; color: #0F0F0F; }
+
+    /* 3-Column Grid */
+    .grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 18px; margin-top: 8px;
+    }
+    .card { cursor: pointer; display: flex; flex-direction: column; }
+    .thumb {
+      position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden;
+      background: linear-gradient(135deg, #1d1d1d, #2d2d2d);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 16px; text-align: center; transition: border-radius 0.2s;
+    }
+    .card:hover .thumb { border-radius: 4px; }
+    .thumb-tag { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #ff6b6b; font-weight: 700; margin-bottom: 6px; }
+    .thumb-title { font-size: 18px; font-weight: 800; line-height: 1.25; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+    .badge-size {
+      position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.82);
+      color: #fff; font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px;
+    }
+    .badge-status {
+      position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.78);
+      color: #4ADE80; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px;
+    }
+    .progress-track { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.2); }
+    .progress-fill { height: 100%; background: var(--red); width: 0%; }
+
+    .card-meta { display: flex; gap: 12px; margin-top: 10px; }
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff;
+    }
+    .card-info h3 { font-size: 15px; font-weight: 600; line-height: 1.35; margin-bottom: 4px; color: var(--text); }
+    .card-info p { font-size: 12px; color: var(--muted); }
+
+    /* Watch View */
+    .watch-view { display: none; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; margin-top: 8px; }
+    .watch-view.active { display: grid; }
+    .player-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; }
+    video { width: 100%; height: 100%; outline: none; }
+    .watch-title { font-size: 20px; font-weight: 700; margin: 14px 0 8px; }
+    .watch-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .notes-box { margin-top: 16px; background: var(--surface); border-radius: 12px; padding: 14px; }
+    .notes-box h4 { font-size: 14px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .notes-box textarea {
+      width: 100%; min-height: 140px; background: #141414; border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); padding: 10px; font-size: 14px; resize: vertical; outline: none;
+    }
+    .upnext { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 96px); overflow-y: auto; }
+    .upnext-item {
+      display: flex; gap: 10px; padding: 6px; border-radius: 8px; cursor: pointer;
+    }
+    .upnext-item:hover, .upnext-item.playing { background: var(--surface); }
+    .upnext-thumb {
+      width: 136px; height: 76px; border-radius: 8px; flex-shrink: 0; position: relative;
+      background: #222; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #ddd; padding: 6px; text-align: center; overflow: hidden;
+    }
+    .upnext-info h5 { font-size: 13px; line-height: 1.3; margin-bottom: 4px; }
+    .upnext-info span { font-size: 11px; color: var(--muted); }
+
+    /* Modal */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      z-index: 200; place-items: center; padding: 16px;
+    }
+    .modal-bg.active { display: grid; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 440px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal input, .modal select {
+      background: #121212; border: 1px solid var(--border); color: var(--text);
+      padding: 9px 12px; border-radius: 8px; font-size: 14px; outline: none;
+    }
+
+    @media (max-width: 1080px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .watch-view.active { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      aside.sidebar { display: none; }
+      main { margin-left: 0; padding: 10px 14px 40px; }
+      .grid { grid-template-columns: 1fr; }
+      .search-wrap { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand" onclick="showHome()">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></svg></div>
+    <span>GeoTube <span style="font-size:10px;color:#aaa;font-weight:500;">STUDY</span></span>
+  </div>
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="Search lectures..." oninput="renderGrid()" />
+    <button class="search-btn" onclick="renderGrid()">🔍</button>
+  </div>
+  <div class="actions">
+    <button class="btn" id="installBtn" style="display:none;" onclick="installPWA()">📲 Install App</button>
+    <button class="btn" onclick="openAddModal()">➕ Add Lecture</button>
+    <label class="btn btn-red" style="cursor:pointer;">
+      📁 Link Folder
+      <input type="file" id="folderInput" webkitdirectory directory multiple hidden accept="video/*" />
+    </label>
+  </div>
+</header>
+
+<aside class="sidebar">
+  <div class="side-item active" onclick="showHome()"><span>🏠</span><span>Home</span></div>
+  <div class="side-item" onclick="filterByCategory('Continue')"><span>▶️</span><span>Resume</span></div>
+  <div class="side-item" onclick="filterByCategory('Completed')"><span>✅</span><span>Done</span></div>
+  <div class="side-item" onclick="openAddModal()"><span>➕</span><span>Add</span></div>
+</aside>
+
+<main>
+  <div id="homeView">
+    <div class="chips" id="chipsContainer"></div>
+    <div class="grid" id="videoGrid"></div>
+  </div>
+
+  <div class="watch-view" id="watchView">
+    <div>
+      <button class="btn" style="margin-bottom:10px;" onclick="showHome()">← Back to Lectures</button>
+      <div class="player-box">
+        <video id="videoPlayer" controls playsinline></video>
+      </div>
+      <div class="watch-title" id="watchTitle"></div>
+      <div class="watch-bar">
+        <span id="watchMeta" style="font-size:13px;color:var(--muted);"></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="speedSelect" class="btn" onchange="changeSpeed(this.value)">
+            <option value="1">1x Speed</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="1.75">1.75x</option>
+            <option value="2">2x</option>
+          </select>
+          <button class="btn" id="markDoneBtn" onclick="toggleDone()">✓ Mark Done</button>
+          <button class="btn" onclick="document.getElementById('singleFileInput').click()">📂 Pick Video</button>
+          <input type="file" id="singleFileInput" accept="video/*" hidden onchange="pickSingleVideo(this)" />
+        </div>
+      </div>
+      <div class="notes-box">
+        <h4><span>📝 Lecture Notes</span><span id="noteSaved" style="font-size:11px;color:#4ADE80;">Saved</span></h4>
+        <textarea id="lectureNotes" placeholder="Is lecture ke important points, dates, ya tricky facts yahan likhein... (auto-saves in browser)"></textarea>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:10px;color:var(--muted);">Up Next Playlist</div>
+      <div class="upnext" id="upNextList"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Add Lecture Modal -->
+<div class="modal-bg" id="addModal">
+  <div class="modal">
+    <h3 style="font-size:17px;">➕ Add New Lecture</h3>
+    <input type="text" id="newTitle" placeholder="Lecture Title (e.g. Indian Drainage Lecture 01)" />
+    <select id="newCategory">
+      <option value="Astronomy">Astronomy</option>
+      <option value="Tectonics">Tectonics</option>
+      <option value="Geomorphology">Geomorphology</option>
+      <option value="Physiography">Physiography</option>
+      <option value="Indian Geography">Indian Geography</option>
+      <option value="Climatology">Climatology</option>
+      <option value="Extra Lectures">Extra Lectures</option>
+    </select>
+    <input type="text" id="newSize" placeholder="File Size (optional, e.g. 210 MB)" />
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+      <button class="btn" onclick="closeAddModal()">Cancel</button>
+      <button class="btn btn-red" onclick="addNewLecture()">Save Lecture</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_LECTURES = [
+    { id: 'l1', title: 'Universe Lecture 01', category: 'Astronomy', size: '254 MB', color: '#1d4ed8' },
+    { id: 'l2', title: 'Solar System Lecture 01', category: 'Astronomy', size: '194 MB', color: '#0369a1' },
+    { id: 'l3', title: 'Solar System Lecture 02 Extra Lecture No MCQ Quiz', category: 'Extra Lectures', size: '177 MB', color: '#7c3aed' },
+    { id: 'l4', title: 'Latitude Lecture 01', category: 'Astronomy', size: '175 MB', color: '#0f766e' },
+    { id: 'l5', title: 'Longitude and IDL Lecture 01', category: 'Astronomy', size: '195 MB', color: '#047857' },
+    { id: 'l6', title: 'Interior of the Earth Lecture 01', category: 'Tectonics', size: '182 MB', color: '#b45309' },
+    { id: 'l7', title: 'Formation of The Continent Lecture 01', category: 'Tectonics', size: '197 MB', color: '#c2410c' },
+    { id: 'l8', title: 'Plate Tectonism Lecture 01', category: 'Tectonics', size: '155 MB', color: '#b91c1c' },
+    { id: 'l9', title: 'Geomorphic Process and Landforms Lecture 01', category: 'Geomorphology', size: '170 MB', color: '#4338ca' },
+    { id: 'l10', title: 'Geomorphic Process and Landforms Lecture 02', category: 'Geomorphology', size: '230 MB', color: '#6d28d9' },
+    { id: 'l11', title: 'Geomorphic Process and Landforms Lecture 03 Extra Lecture', category: 'Extra Lectures', size: '192 MB', color: '#9333ea' },
+    { id: 'l12', title: 'Earthquake and Tsunami Lecture 01', category: 'Geomorphology', size: '184 MB', color: '#be123c' },
+    { id: 'l13', title: 'PHYSIOGRAPHY 01', category: 'Physiography', size: '310 MB', color: '#15803d' },
+    { id: 'l14', title: 'PHYSIOGRAPHY 02', category: 'Physiography', size: '339 MB', color: '#0e7490' }
+  ];
+
+  let lectures = JSON.parse(localStorage.getItem('geotube_lectures_v1')) || DEFAULT_LECTURES;
+  let progressMap = JSON.parse(localStorage.getItem('geotube_progress_v1')) || {};
+  let notesMap = JSON.parse(localStorage.getItem('geotube_notes_v1')) || {};
+  let fileUrlMap = {};
+  let currentCategory = 'All';
+  let activeId = null;
+
+  const normalize = (s) => s.toLowerCase().replace(/\.mp4$|\.mkv$|\.webm$/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+  // Folder Linking
+  document.getElementById('folderInput').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files);
+    let matched = 0;
+    files.forEach((file) => {
+      const fNorm = normalize(file.name);
+      const found = lectures.find((l) => {
+        const lNorm = normalize(l.title);
+        return fNorm === lNorm || fNorm.includes(lNorm) || lNorm.includes(fNorm);
+      });
+      if (found) {
+        fileUrlMap[found.id] = URL.createObjectURL(file);
+        matched++;
+      }
+    });
+    alert(`Linked ${matched} of ${lectures.length} lectures from your folder!`);
+    renderGrid();
+    if (activeId) openLecture(activeId);
+  });
+
+  function pickSingleVideo(input) {
+    const file = input.files[0];
+    if (!file || !activeId) return;
+    fileUrlMap[activeId] = URL.createObjectURL(file);
+    openLecture(activeId);
+  }
+
+  function getCategories() {
+    const cats = new Set(['All', 'Continue', 'Completed']);
+    lectures.forEach((l) => cats.add(l.category));
+    return Array.from(cats);
+  }
+
+  function renderChips() {
+    const el = document.getElementById('chipsContainer');
+    el.innerHTML = getCategories().map(cat =>
+      `<button class="chip ${currentCategory === cat ? 'active' : ''}" onclick="filterByCategory('${cat}')">${cat}</button>`
+    ).join('');
+  }
+
+  function filterByCategory(cat) {
+    currentCategory = cat;
+    showHome();
+    renderChips();
+    renderGrid();
+  }
+
+  function renderGrid() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const grid = document.getElementById('videoGrid');
+    const filtered = lectures.filter((l) => {
+      const p = progressMap[l.id] || {};
+      const matchSearch = l.title.toLowerCase().includes(q) || l.category.toLowerCase().includes(q);
+      if (!matchSearch) return false;
+      if (currentCategory === 'All') return true;
+      if (currentCategory === 'Continue') return p.time > 5 && !p.done;
+      if (currentCategory === 'Completed') return !!p.done;
+      return l.category === currentCategory;
+    });
+
+    grid.innerHTML = filtered.map((l, idx) => {
+      const p = progressMap[l.id] || {};
+      const pct = p.duration ? Math.min(100, Math.round((p.time / p.duration) * 100)) : (p.done ? 100 : 0);
+      const linked = !!fileUrlMap[l.id];
+      return `
+        <div class="card" onclick="openLecture('${l.id}')">
+          <div class="thumb" style="background: linear-gradient(135deg, ${l.color}aa, #181818);">
+            ${p.done ? `<div class="badge-status">✓ Done</div>` : (linked ? `<div class="badge-status" style="color:#60A5FA;">● Ready</div>` : '')}
+            <div class="thumb-tag">${l.category}</div>
+            <div class="thumb-title">${l.title}</div>
+            <div class="badge-size">${l.size || 'MP4'}</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          </div>
+          <div class="card-meta">
+            <div class="avatar" style="background:${l.color};">${idx + 1}</div>
+            <div class="card-info">
+              <h3>${l.title}</h3>
+              <p>${l.category} • ${pct > 0 ? pct + '% watched' : 'Not started'}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('') || `<p style="color:var(--muted);grid-column:1/-1;">No lectures found in this filter.</p>`;
+  }
+
+  function openLecture(id) {
+    activeId = id;
+    const lec = lectures.find((l) => l.id === id);
+    if (!lec) return;
+    document.getElementById('homeView').style.display = 'none';
+    document.getElementById('watchView').classList.add('active');
+    document.getElementById('watchTitle').textContent = lec.title;
+    document.getElementById('watchMeta').textContent = `${lec.category} • ${lec.size || 'Local MP4'}`;
+    document.getElementById('lectureNotes').value = notesMap[id] || '';
+    updateDoneBtn();
+
+    const video = document.getElementById('videoPlayer');
+    const url = fileUrlMap[id];
+    if (url) {
+      video.src = url;
+      const saved = progressMap[id];
+      if (saved && saved.time > 3 && !saved.done) {
+        video.onloadedmetadata = () => {
+          video.currentTime = saved.time;
+          video.play().catch(() => {});
+        };
+      } else {
+        video.play().catch(() => {});
+      }
+    } else {
+      video.removeAttribute('src');
+      video.load();
+    }
+
+    renderUpNext();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const videoEl = document.getElementById('videoPlayer');
+  videoEl.addEventListener('timeupdate', () => {
+    if (!activeId || !videoEl.duration) return;
+    const prev = progressMap[activeId] || {};
+    progressMap[activeId] = {
+      time: videoEl.currentTime,
+      duration: videoEl.duration,
+      done: prev.done || (videoEl.currentTime / videoEl.duration > 0.96)
+    };
+    localStorage.setItem('geotube_progress_v1', JSON.stringify(progressMap));
+  });
+
+  function renderUpNext() {
+    document.getElementById('upNextList').innerHTML = lectures.map((l, i) => {
+      const p = progressMap[l.id] || {};
+      const pct = p.duration ? Math.min(100, Math.round((p.time / p.duration) * 100)) : (p.done ? 100 : 0);
+      return `
+        <div class="upnext-item ${l.id === activeId ? 'playing' : ''}" onclick="openLecture('${l.id}')">
+          <div class="upnext-thumb" style="background:linear-gradient(135deg,${l.color}aa,#181818);">
+            ${i + 1}. ${l.category}
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          </div>
+          <div class="upnext-info">
+            <h5>${l.title}</h5>
+            <span>${l.size || 'MP4'} • ${p.done ? '✓ Done' : pct + '%'}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function showHome() {
+    videoEl.pause();
+    document.getElementById('watchView').classList.remove('active');
+    document.getElementById('homeView').style.display = 'block';
+    renderGrid();
+  }
+
+  function changeSpeed(val) { videoEl.playbackRate = parseFloat(val); }
+
+  function toggleDone() {
+    if (!activeId) return;
+    const prev = progressMap[activeId] || {};
+    progressMap[activeId] = { ...prev, done: !prev.done };
+    localStorage.setItem('geotube_progress_v1', JSON.stringify(progressMap));
+    updateDoneBtn();
+    renderUpNext();
+  }
+
+  function updateDoneBtn() {
+    const done = !!(progressMap[activeId] && progressMap[activeId].done);
+    const btn = document.getElementById('markDoneBtn');
+    btn.textContent = done ? '✅ Completed' : '✓ Mark Done';
+    btn.style.color = done ? '#4ADE80' : '#F1F1F1';
+  }
+
+  let noteTimer;
+  document.getElementById('lectureNotes').addEventListener('input', (e) => {
+    if (!activeId) return;
+    document.getElementById('noteSaved').textContent = 'Saving...';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      notesMap[activeId] = e.target.value;
+      localStorage.setItem('geotube_notes_v1', JSON.stringify(notesMap));
+      document.getElementById('noteSaved').textContent = 'Saved';
+    }, 300);
+  });
+
+  // Add Lecture Modal
+  function openAddModal() { document.getElementById('addModal').classList.add('active'); }
+  function closeAddModal() { document.getElementById('addModal').classList.remove('active'); }
+  function addNewLecture() {
+    const title = document.getElementById('newTitle').value.trim();
+    if (!title) return alert('Enter a lecture title.');
+    const category = document.getElementById('newCategory').value;
+    const size = document.getElementById('newSize').value.trim() || 'MP4';
+    const colors = ['#1d4ed8', '#0f766e', '#b45309', '#6d28d9', '#be123c', '#15803d'];
+    lectures.push({
+      id: 'l' + Date.now(),
+      title, category, size,
+      color: colors[lectures.length % colors.length]
+    });
+    localStorage.setItem('geotube_lectures_v1', JSON.stringify(lectures));
+    document.getElementById('newTitle').value = '';
+    document.getElementById('newSize').value = '';
+    closeAddModal();
+    renderChips();
+    renderGrid();
+  }
+
+  // PWA Service Worker & Install Prompt
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBtn').style.display = 'inline-flex';
+  });
+  function installPWA() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.finally(() => {
+      deferredPrompt = null;
+      document.getElementById('installBtn').style.display = 'none';
+    });
+  }
+
+  renderChips();
+  renderGrid();
+</script>
+</body>
+</html>
